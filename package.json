@@ -9,7 +9,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "quote": "node scripts/quote.js"
+    "quote": "node scripts/quote.js",
+    "session-key": "node scripts/session-key.js"
   },
   "license": "MIT",
   "dependencies": {

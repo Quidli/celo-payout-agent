@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payout Agent Owner</title>
+<style>
+  :root { --bg:#fbfaf7; --fg:#1d1d1b; --muted:#6b6a65; --line:#e4e1d8; --card:#fff; --accent:#1f7a4d; --danger:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141413; --fg:#ecebe6; --muted:#a3a29b; --line:#2e2d2a; --card:#1c1c1a; --accent:#4cc38a; --danger:#ff8a80; } }
+  :root[data-theme="dark"] { --bg:#141413; --fg:#ecebe6; --muted:#a3a29b; --line:#2e2d2a; --card:#1c1c1a; --accent:#4cc38a; --danger:#ff8a80; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:0 0 8px; }
+  p.lead { color:var(--muted); margin:0 0 24px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input, textarea { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); font:13px ui-monospace,monospace; }
+  textarea { min-height:90px; }
+  button { margin-top:12px; padding:9px 14px; border:0; border-radius:6px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+  button.danger { background:var(--danger); } button:disabled { opacity:.5; cursor:default; }
+  code, .mono { font:13px ui-monospace,monospace; overflow-wrap:anywhere; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td { padding:4px 0; border-bottom:1px solid var(--line); } td:last-child { text-align:right; }
+  #log { white-space:pre-wrap; font:12px ui-monospace,monospace; color:var(--muted); max-height:260px; overflow:auto; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; } @media (max-width:520px) { .row { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Payout agent owner</h1>
+  <p class="lead">You own this Celo wallet with a passkey. The agent gets a key that can only do what you allow here, and you can revoke it at any time.</p>
+
+  <section>
+    <h2>1. Wallet</h2>
+    <div id="walletInfo" class="mono">No wallet on this page yet.</div>
+    <button id="create">Create wallet with passkey</button>
+    <button id="recover">Use my existing passkey</button>
+  </section>
+
+  <section>
+    <h2>2. Grant the agent a key</h2>
+    <label for="agentKey">Agent key (from <code>npm run session-key</code>)</label>
+    <textarea id="agentKey" placeholder='{"address":"0x…","publicKey":"0x04…"}'></textarea>
+    <div class="row">
+      <div><label for="capUsd">Daily cap, in US dollars, per token</label><input id="capUsd" type="number" value="35" min="1"></div>
+      <div><label for="expiry">Expires</label><input id="expiry" type="date"></div>
+    </div>
+    <label>The key may call only these contracts</label>
+    <table id="allow"></table>
+    <button id="grant" disabled>Grant key</button>
+    <label for="sessionOut">Session for the agent (no secrets in it; save as <code>session.json</code>)</label>
+    <textarea id="sessionOut" readonly></textarea>
+  </section>
+
+  <section>
+    <h2>3. Revoke</h2>
+    <p class="lead" style="margin:0">One transaction. The agent's key stops working immediately.</p>
+    <button id="revoke" class="danger" disabled>Revoke agent key</button>
+  </section>
+
+  <section><h2>Log</h2><div id="log"></div></section>
+</main>
+
+<script type="module">
+import { createClient, CELO, serializeSession } from 'https://esm.sh/@altananetwork/sdk@1.2.0';
+
+const TOKENS = {
+  USDT: ['0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e', 6],
+  cNGN: ['0xF6829D7393dAe24509eb1E52eE8e572e2E271a4f', 6],
+  IDRX: ['0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22', 2],
+  wARS: ['0x0DC4F92879B7670e5f4e4e6e3c801D229129D90D', 18],
+  wBRL: ['0xD76f5Faf6888e24D9F04Bf92a0c8B921FE4390e0', 18],
+  wMXN: ['0x337E7456B420bD3481e7FA61fA9850343d610d34', 18],
+  wCOP: ['0x8a1D45e102e886510e891d2Ec656a708991e2D76', 18],
+};
+const TEXTILE_REACTOR = '0xa9AA0a64769cBed4d3B1Ceb4Df01CdE915C235b3';
+const $ = (id) => document.getElementById(id);
+const log = (m) => { $('log').textContent += `${new Date().toLocaleTimeString()}  ${m}\n`; $('log').scrollTop = 1e9; };
+const json = (x) => JSON.stringify(x, (_, v) => (typeof v === 'bigint' ? v.toString() : v), 2);
+
+const client = createClient({ chains: [CELO] });
+let wallet = null;
+let session = null;
+try { session = JSON.parse(localStorage.getItem('session') ?? 'null'); } catch {}
+if (session) { $('sessionOut').value = json(session); }
+
+const exp = new Date(); exp.setDate(exp.getDate() + 10); $('expiry').value = exp.toISOString().slice(0, 10);
+
+// Allowlist: transfers on each payout token, approve on USD₮ (for Textile), and the Textile reactor.
+const calls = [
+  ...Object.entries(TOKENS).map(([k, [to]]) => ({ label: `${k}: transfer`, to, signature: 'transfer(address,uint256)' })),
+  { label: 'USD₮: approve (only for the Textile swap)', to: TOKENS.USDT[0], signature: 'approve(address,uint256)' },
+  { label: 'Textile FX reactor: swap', to: TEXTILE_REACTOR },
+];
+$('allow').innerHTML = calls.map((c) => `<tr><td>${c.label}</td><td class="mono">${c.to.slice(0, 6)}…${c.to.slice(-4)}</td></tr>`).join('');
+
+function showWallet() {
+  $('walletInfo').innerHTML = `Wallet <a href="https://celoscan.io/address/${wallet.address}" target="_blank" rel="noopener">${wallet.address}</a><br>Fund it with about 25 CELO for the first grant (one-time key registration), plus USD₮ for payouts.`;
+  $('grant').disabled = false;
+  $('revoke').disabled = !session;
+  try { localStorage.setItem('wallet', wallet.address); } catch {}
+}
+
+async function guarded(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } catch (e) { log(`✗ ${e.message}`); console.error(e); } finally { btn.disabled = false; }
+}
+
+$('create').onclick = () => guarded($('create'), async () => {
+  wallet = await client.createPasskeyWallet({ name: 'Celo Payout Agent' });
+  log(`created wallet ${wallet.address}`);
+  showWallet();
+});
+
+$('recover').onclick = () => guarded($('recover'), async () => {
+  wallet = await client.recoverFromPasskey({ chainId: 42220 });
+  log(`passkey wallet ${wallet.address}`);
+  showWallet();
+});
+
+// Daily cap per token: the dollar cap converted at today's Textile rate (+20%).
+async function spendLimits(capUsd) {
+  const usdtUnits = BigInt(Math.round(capUsd * 1e6));
+  const out = [{ token: TOKENS.USDT[0], limit: usdtUnits, period: 'day' }];
+  for (const [k, [addr]] of Object.entries(TOKENS)) {
+    if (k === 'USDT') continue;
+    const res = await fetch('https://api.textilecredit.com/v2/rfq/preview', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chainId: 42220, sellToken: TOKENS.USDT[0], buyToken: addr, sellAmount: usdtUnits.toString() }),
+    }).then((r) => r.json()).catch(() => ({}));
+    const buy = res?.data?.status === 'preview' ? BigInt(res.data.buyAmount) : null;
+    if (buy) out.push({ token: addr, limit: (buy * 12n) / 10n, period: 'day' });
+    else log(`no Textile price for ${k} right now: the key gets no ${k} allowance`);
+  }
+  return out;
+}
+
+$('grant').onclick = () => guarded($('grant'), async () => {
+  const agent = JSON.parse($('agentKey').value);
+  if (!/^0x[0-9a-fA-F]{40}$/.test(agent.address) || !/^0x04[0-9a-fA-F]{128}$/.test(agent.publicKey)) throw new Error('agent key must be {"address","publicKey"} from npm run session-key');
+  // Public half only: the grant needs the key's address and public key, never its secret.
+  const sessionSigner = { type: 'privateKey', address: agent.address, publicKey: agent.publicKey, signDigest: async () => { throw new Error('public key only'); } };
+  const spend = await spendLimits(Number($('capUsd').value));
+  const permissions = { calls: calls.map(({ to, signature }) => (signature ? { to, signature } : { to })), spend };
+  const expiry = Math.floor(new Date(`${$('expiry').value}T23:59:59Z`).getTime() / 1000);
+  log(`granting: ${spend.length} spend caps, ${calls.length} allowed calls, expires ${$('expiry').value}`);
+  const res = await client.grantSession({ wallet, signer: wallet.signer, sessionSigner, permissions, expiry, chainId: 42220 });
+  session = serializeSession(res);
+  $('sessionOut').value = json(session);
+  try { localStorage.setItem('session', JSON.stringify(session)); } catch {}
+  log(`✓ granted: https://celoscan.io/tx/${res.transactionHash}`);
+  $('revoke').disabled = false;
+});
+
+$('revoke').onclick = () => guarded($('revoke'), async () => {
+  const s = session ?? JSON.parse($('sessionOut').value);
+  const res = await client.revokeSession({ wallet, signer: wallet.signer, session: s.publicKey });
+  log(`✓ revoked: https://celoscan.io/tx/${res.transactionHash}`);
+});
+</script>
+</body>
+</html>
