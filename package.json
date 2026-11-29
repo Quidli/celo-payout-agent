@@ -8,7 +8,7 @@
     "node": ">=20.6"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test/",
     "quote": "node scripts/quote.js",
     "session-key": "node scripts/session-key.js",
     "caps": "node scripts/caps.js"

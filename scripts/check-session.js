@@ -1,5 +1,5 @@
 // Proves the granted key works: a tagged 0-amount USD₮ transfer from the Altana wallet, sent by the agent key.
-//   node --env-file=.env scripts/session-test.js
+//   node --env-file=.env scripts/check-session.js
 import { readFileSync } from 'node:fs';
 import { encodeFunctionData, erc20Abi } from 'viem';
 import { createClient, CELO, signerFromPrivateKey, deserializeSession } from '@altananetwork/sdk';
