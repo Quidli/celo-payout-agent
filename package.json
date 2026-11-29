@@ -4,10 +4,17 @@
   "private": true,
   "description": "Pays open-source contributors on Celo in the local stablecoin they choose, from an Altana wallet with owner-set limits.",
   "type": "module",
-  "engines": { "node": ">=20.6" },
+  "engines": {
+    "node": ">=20.6"
+  },
   "scripts": {
     "test": "node --test",
     "quote": "node scripts/quote.js"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@altananetwork/sdk": "^1.2.0",
+    "@celo/attribution-tags": "^0.7.0",
+    "viem": "^2.58.8"
+  }
 }
