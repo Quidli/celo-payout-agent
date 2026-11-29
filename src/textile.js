@@ -11,7 +11,7 @@ async function call(method, path, body, { claimToken } = {}) {
     headers: {
       accept: 'application/json',
       ...(body ? { 'content-type': 'application/json' } : {}),
-      ...(claimToken ? { authorization: `Bearer ${claimToken}` } : {}),
+      ...(claimToken ? { 'x-rfq-claim': claimToken } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
     // firm requests can block up to ~70s server-side on a cold corridor
