@@ -7,9 +7,9 @@ export const MARKER = '<!-- celo-payout-agent:currency-ask -->';
 export function askComment({ handle, usd, hours, currencies = Object.keys(TOKENS) }) {
   const options = currencies.map((k) => `\`${k}\` (${TOKENS[k].country})`).join(', ');
   return `${MARKER}
-Hi @${handle}, this PR earned you **$${usd}**, paid on Celo to the wallet Quidli Connect has for your GitHub account.
+Hi @${handle}, thanks for your recent work here. A payout agent run by [Quidli](https://quid.li) is sending you **$${usd}** on Celo for your merged PRs. It goes to the wallet [Quidli Connect](https://connect.quid.li) holds for your GitHub account, so there's nothing you need to do to receive it.
 
-Reply with the currency you want: ${options}.
+Want it in a local currency? Reply with one of: ${options}.
 No reply within ${hours}h → paid in \`USDT\`.`;
 }
 
