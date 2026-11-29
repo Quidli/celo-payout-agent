@@ -3,8 +3,9 @@ import { TOKENS, tokenKeyFrom } from './tokens.js';
 
 export const MARKER = '<!-- celo-payout-agent:currency-ask -->';
 
-export function askComment({ handle, usd, hours }) {
-  const options = Object.entries(TOKENS).map(([k, t]) => `\`${k}\` (${t.country})`).join(', ');
+/** `currencies`: the TOKENS keys the agent can pay today (default: all). */
+export function askComment({ handle, usd, hours, currencies = Object.keys(TOKENS) }) {
+  const options = currencies.map((k) => `\`${k}\` (${TOKENS[k].country})`).join(', ');
   return `${MARKER}
 Hi @${handle}, this PR earned you **$${usd}**, paid on Celo to the wallet Quidli Connect has for your GitHub account.
 

@@ -1,0 +1,41 @@
+{
+  "id": "cngn-1",
+  "repo": "wrappedcbdc/stablecoin-cngn",
+  "since": "2026-08-31T19:56:19.985Z",
+  "budgetCents": 1000,
+  "createdAt": "2026-11-29T19:56:21.851Z",
+  "payouts": [
+    {
+      "handle": "Ayoseun",
+      "wallet": "0xE8b15570dBbe017D080FA4dB0380E8E34a5eF9C9",
+      "cents": 673,
+      "prs": [
+        63,
+        64,
+        65,
+        66,
+        76,
+        77
+      ],
+      "askPr": 77
+    },
+    {
+      "handle": "jerozeek",
+      "wallet": "0x4d26d79ff121F85dbC5a8Db48482F770Fd48Ca56",
+      "cents": 327,
+      "prs": [
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75
+      ],
+      "askPr": 75
+    }
+  ],
+  "askHours": 24
+}
