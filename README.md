@@ -24,7 +24,7 @@ merged PRs ─► split proposed ─► rails check ─► Connect: github → 0
 - [x] Celo token table, Textile FX client, live quotes (`npm run quote -- 5`)
 - [x] Connect GitHub lookup
 - [x] Currency choice by PR reply
-- [ ] PR fetch and split, with rails
+- [x] PR fetch, split and rails (`scripts/dry-run.js`)
 - [ ] Altana wallet + session key, batch execution
 - [ ] ERC-8021 attribution tag on every tx
 - [ ] ERC-8004 agent registration (+ Self Agent ID)
