@@ -1,0 +1,14 @@
+{
+  "txHash": "0x735b997d09fe8e2eb268bbb71d4815e195c769fb9579e7f373384d7dbe1d2f71",
+  "wallet": "0xe4f14e4d88835fc82d70dac683bf42e2aa3df91c",
+  "payouts": [
+    {
+      "handle": "agent-wallet",
+      "wallet": "0xe4F14E4D88835Fc82d70DAc683bF42E2aa3dF91C",
+      "currency": "cNGN",
+      "cents": 100,
+      "rfqId": "rfq_IJXQb5NxWiuZB0sK",
+      "buyAmount": "1441368592"
+    }
+  ]
+}

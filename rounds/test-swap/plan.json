@@ -1,0 +1,7 @@
+{
+  "round": "test-swap",
+  "note": "First live swap: $1 USD₮ → cNGN, kept in the agent wallet.",
+  "payouts": [
+    { "handle": "agent-wallet", "wallet": "0xe4F14E4D88835Fc82d70DAc683bF42E2aa3dF91C", "currency": "cNGN", "cents": 100 }
+  ]
+}

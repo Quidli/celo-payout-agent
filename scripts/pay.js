@@ -17,6 +17,7 @@ import { loadSessionKey } from './session-key.js';
 const [planPath, ...flags] = process.argv.slice(2);
 if (!planPath) throw new Error('usage: pay.js plan.json [--send]');
 const SEND = flags.includes('--send');
+const STRICT = flags.includes('--strict'); // refuse instead of falling back to USD₮
 const CODE = process.env.ATTRIBUTION_CODE;
 if (!CODE) throw new Error('ATTRIBUTION_CODE missing from .env');
 const NATIVE = '0x0000000000000000000000000000000000000000';
@@ -43,6 +44,7 @@ for (const p of plan.payouts) {
   const takerProof = { nonce: signoff.nonce, issuedAt: signoff.issuedAt, signature: signoff.signature, nonceSecret: signoff.nonceSecret };
   const q = await requestQuote({ ...req, taker: wallet, takerProof }).catch((e) => ({ status: 'error', reason: e.message }));
   const problems = checkQuote(q, { taker: wallet, sellAmount, minBuyAmount });
+  if (problems.length && STRICT) throw new Error(`@${p.handle}: ${p.currency} quote refused: ${problems.join('; ')}`);
   if (problems.length) {
     console.log(`@${p.handle}: ${p.currency} quote refused (${problems.join('; ')}), paying USD₮ instead`);
     payouts.push({ ...p, currency: 'USDT', fallbackFrom: p.currency });
