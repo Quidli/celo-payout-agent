@@ -35,6 +35,7 @@
     <div id="walletInfo" class="mono">No wallet on this page yet.</div>
     <button id="create">Create wallet with passkey</button>
     <button id="recover">Use my existing passkey</button>
+    <button id="register" disabled>Register the agent (ERC-8004)</button>
   </section>
 
   <section>
@@ -110,6 +111,7 @@ function showWallet() {
   $('walletInfo').innerHTML = `Wallet <a href="https://celoscan.io/address/${wallet.address}" target="_blank" rel="noopener">${wallet.address}</a><br>Fund it with about 25 CELO for the first grant (one-time key registration), plus USD₮ for payouts.`;
   $('grant').disabled = false;
   $('signoff').disabled = false;
+  $('register').disabled = false;
   $('revoke').disabled = !session;
   try { localStorage.setItem('wallet', wallet.address); } catch {}
 }
@@ -129,6 +131,20 @@ $('recover').onclick = () => guarded($('recover'), async () => {
   wallet = await client.recoverFromPasskey({ chainId: 42220 });
   log(`passkey wallet ${wallet.address}`);
   showWallet();
+});
+
+// The wallet's public agent record in the ERC-8004 identity registry on Celo.
+$('register').onclick = () => guarded($('register'), async () => {
+  const res = await client.registerAgentIdentity({
+    wallet, signer: wallet.signer, chainId: 42220,
+    identity: {
+      name: 'Celo Payout Agent',
+      description: "Pays open-source contributors on Celo in the local stablecoin they pick, under owner-set limits. Built by Quidli.",
+      endpoint: 'https://github.com/Quidli/celo-payout-agent',
+    },
+  });
+  if (res.status === 'registered') log(`✓ registered agent #${res.agentId}: https://celoscan.io/tx/${res.transactionHash}`);
+  else log(`registration ${res.status}: ${res.reason}`);
 });
 
 // Daily cap per token: docs/caps.json holds each token's cap for $15 at Textile's
