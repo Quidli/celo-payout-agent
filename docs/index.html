@@ -84,6 +84,9 @@ let session = null;
 try { session = JSON.parse(localStorage.getItem('session') ?? 'null'); } catch {}
 if (session) { $('sessionOut').value = json(session); }
 
+// The agent key is public; remember the last one so a reload doesn't lose it.
+$('agentKey').value = localStorage.getItem('agentKey') ?? '';
+
 const exp = new Date(); exp.setDate(exp.getDate() + 10); $('expiry').value = exp.toISOString().slice(0, 10);
 
 // Allowlist: transfers on each payout token, approve on USD₮ (for Textile), and the Textile reactor.
@@ -133,10 +136,15 @@ async function spendLimits(capUsd) {
 }
 
 $('grant').onclick = () => guarded($('grant'), async () => {
-  const agent = JSON.parse($('agentKey').value);
+  const raw = $('agentKey').value.trim();
+  if (!raw) throw new Error('paste the agent key into step 2 first');
+  let agent;
+  try { agent = JSON.parse(raw); } catch { throw new Error('agent key is not valid JSON: paste the whole {"address","publicKey"} line'); }
   if (!/^0x[0-9a-fA-F]{40}$/.test(agent.address) || !/^0x04[0-9a-fA-F]{128}$/.test(agent.publicKey)) throw new Error('agent key must be {"address","publicKey"} from npm run session-key');
   // Public half only: the grant needs the key's address and public key, never its secret.
   const sessionSigner = { type: 'privateKey', address: agent.address, publicKey: agent.publicKey, signDigest: async () => { throw new Error('public key only'); } };
+  try { localStorage.setItem('agentKey', raw); } catch {}
+  $('sessionOut').value = '';
   const spend = await spendLimits(Number($('capUsd').value));
   const permissions = { calls: calls.map(({ to, signature }) => (signature ? { to, signature } : { to })), spend };
   const expiry = Math.floor(new Date(`${$('expiry').value}T23:59:59Z`).getTime() / 1000);
