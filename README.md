@@ -25,9 +25,23 @@ merged PRs ─► split proposed ─► rails check ─► Connect: github → 0
 - [x] Connect GitHub lookup
 - [x] Currency choice by PR reply
 - [x] PR fetch, split and rails (`scripts/dry-run.js`)
-- [ ] Altana wallet + session key, batch execution
-- [ ] ERC-8021 attribution tag on every tx
-- [ ] ERC-8004 agent registration (+ Self Agent ID)
+- [x] Altana passkey wallet + session key (caps, allowlist, expiry), owner page at https://quidli.github.io/celo-payout-agent/
+- [x] Batch execution: firm Textile quotes checked, one tagged Altana batch (`scripts/pay.js`, dry run by default)
+- [x] Round flow: propose → ask on PRs → collect replies (`scripts/round.js`)
+- [x] ERC-8021 tag on every agent tx (Altana `appCode`) and on each Textile swap
+- [ ] First live swap
+- [ ] ERC-8004 agent registration (owner page button) (+ Self Agent ID)
+
+## Running a round
+
+```bash
+node --env-file=.env scripts/round.js propose cngn-1 --repo wrappedcbdc/stablecoin-cngn --budget 10 --alias ayoseunconvexity=Ayoseun
+node --env-file=.env scripts/round.js ask cngn-1 --post      # comments on each recipient's PR
+node --env-file=.env scripts/round.js collect cngn-1         # after the reply window
+node --env-file=.env scripts/pay.js rounds/cngn-1/plan.json  # dry run; --send to pay
+```
+
+Textile only takes firm-quote requests from the wallet's owner key (the wallet accepts the agent key's signatures only from approved verifiers), so the owner signs off each round on the owner page. That sign-off lets the agent get quotes for 12 hours. It moves no money and doesn't raise the key's limits.
 
 ## Setup
 
