@@ -53,7 +53,15 @@
   </section>
 
   <section>
-    <h2>3. Revoke</h2>
+    <h2>3. Sign off a payout round</h2>
+    <p class="lead" style="margin:0">Lets the agent ask Textile FX for firm quotes for this wallet for the next 12 hours. It doesn't move any money or raise the key's limits.</p>
+    <button id="signoff" disabled>Sign off with passkey</button>
+    <label for="proofOut">Sign-off for the agent (save as <code>signoff.json</code>)</label>
+    <textarea id="proofOut" readonly></textarea>
+  </section>
+
+  <section>
+    <h2>4. Revoke</h2>
     <p class="lead" style="margin:0">One transaction. The agent's key stops working immediately.</p>
     <button id="revoke" class="danger" disabled>Revoke agent key</button>
   </section>
@@ -62,7 +70,8 @@
 </main>
 
 <script type="module">
-import { createClient, CELO, serializeSession } from 'https://esm.sh/@altananetwork/sdk@1.2.0';
+import { createClient, CELO, serializeSession, signOrderTypedData } from 'https://esm.sh/@altananetwork/sdk@1.2.0';
+import { keccak256, toHex } from 'https://esm.sh/viem@2.58.8';
 
 const TOKENS = {
   USDT: ['0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e', 6],
@@ -100,6 +109,7 @@ $('allow').innerHTML = calls.map((c) => `<tr><td>${c.label}</td><td class="mono"
 function showWallet() {
   $('walletInfo').innerHTML = `Wallet <a href="https://celoscan.io/address/${wallet.address}" target="_blank" rel="noopener">${wallet.address}</a><br>Fund it with about 25 CELO for the first grant (one-time key registration), plus USD₮ for payouts.`;
   $('grant').disabled = false;
+  $('signoff').disabled = false;
   $('revoke').disabled = !session;
   try { localStorage.setItem('wallet', wallet.address); } catch {}
 }
@@ -155,6 +165,24 @@ $('grant').onclick = () => guarded($('grant'), async () => {
   try { localStorage.setItem('session', JSON.stringify(session)); } catch {}
   log(`✓ granted: https://celoscan.io/tx/${res.transactionHash}`);
   $('revoke').disabled = false;
+});
+
+// Textile's proof that the taker controls this wallet (TakerControl, EIP-712), signed by
+// the owner's passkey: the wallet accepts passkey signatures from any verifier, and the
+// agent key's only from approved ones. With nonceSecret, Textile accepts it for ~12h.
+$('signoff').onclick = () => guarded($('signoff'), async () => {
+  const nonceSecret = toHex(crypto.getRandomValues(new Uint8Array(32)));
+  const nonce = keccak256(nonceSecret);
+  const issuedAt = Date.now();
+  const typedData = {
+    domain: { name: 'Textile Taker Control', version: '1', chainId: 42220 },
+    types: { TakerControl: [{ name: 'taker', type: 'address' }, { name: 'chainId', type: 'uint256' }, { name: 'nonce', type: 'bytes32' }, { name: 'issuedAt', type: 'uint256' }] },
+    primaryType: 'TakerControl',
+    message: { taker: wallet.address, chainId: 42220n, nonce, issuedAt: BigInt(issuedAt) },
+  };
+  const signature = await signOrderTypedData({ walletAddress: wallet.address, signer: wallet.signer }, typedData);
+  $('proofOut').value = json({ taker: wallet.address, nonce, nonceSecret, issuedAt, signature });
+  log(`✓ signed off: quotes allowed until ${new Date(issuedAt + 12 * 3600e3).toLocaleString()}`);
 });
 
 $('revoke').onclick = () => guarded($('revoke'), async () => {
