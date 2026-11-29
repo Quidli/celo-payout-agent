@@ -78,7 +78,7 @@ const $ = (id) => document.getElementById(id);
 const log = (m) => { $('log').textContent += `${new Date().toLocaleTimeString()}  ${m}\n`; $('log').scrollTop = 1e9; };
 const json = (x) => JSON.stringify(x, (_, v) => (typeof v === 'bigint' ? v.toString() : v), 2);
 
-const client = createClient({ chains: [CELO] });
+const client = createClient({ chains: [CELO], appCode: 'celo_6f7b4949e4e3' }); // ERC-8021 tag
 let wallet = null;
 let session = null;
 try { session = JSON.parse(localStorage.getItem('session') ?? 'null'); } catch {}
@@ -118,20 +118,17 @@ $('recover').onclick = () => guarded($('recover'), async () => {
   showWallet();
 });
 
-// Daily cap per token: the dollar cap converted at today's Textile rate (+20%).
+// Daily cap per token: docs/caps.json holds each token's cap for $15 at Textile's
+// rate +20% (npm run caps; Textile can't be called from a browser). Scaled to the
+// dollar cap here. Plus a CELO cap so the key can pay the relay's gas in CELO.
+const CELO_FEE_CAP = 10n * 10n ** 18n; // 10 CELO/day
 async function spendLimits(capUsd) {
-  const usdtUnits = BigInt(Math.round(capUsd * 1e6));
-  const out = [{ token: TOKENS.USDT[0], limit: usdtUnits, period: 'day' }];
-  for (const [k, [addr]] of Object.entries(TOKENS)) {
-    if (k === 'USDT') continue;
-    const res = await fetch('https://api.textilecredit.com/v2/rfq/preview', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chainId: 42220, sellToken: TOKENS.USDT[0], buyToken: addr, sellAmount: usdtUnits.toString() }),
-    }).then((r) => r.json()).catch(() => ({}));
-    const buy = res?.data?.status === 'preview' ? BigInt(res.data.buyAmount) : null;
-    if (buy) out.push({ token: addr, limit: (buy * 12n) / 10n, period: 'day' });
-    else log(`no Textile price for ${k} right now: the key gets no ${k} allowance`);
-  }
+  const caps = await fetch('caps.json', { cache: 'no-store' }).then((r) => r.json());
+  const scale = (x) => (BigInt(x) * BigInt(Math.round(capUsd * 100))) / BigInt(caps.baseUsd * 100);
+  const out = caps.spend.map(({ token, limit }) => ({ token, limit: scale(limit), period: 'day' }));
+  const missing = Object.entries(TOKENS).filter(([, [a]]) => !caps.spend.some((c) => c.token.toLowerCase() === a.toLowerCase())).map(([k]) => k);
+  if (missing.length) log(`no Textile price for ${missing.join(', ')} on ${caps.generatedAt.slice(0, 10)}: the key gets no allowance for them`);
+  out.push({ limit: CELO_FEE_CAP, period: 'day' }); // no token = native CELO
   return out;
 }
 
@@ -143,7 +140,7 @@ $('grant').onclick = () => guarded($('grant'), async () => {
   const spend = await spendLimits(Number($('capUsd').value));
   const permissions = { calls: calls.map(({ to, signature }) => (signature ? { to, signature } : { to })), spend };
   const expiry = Math.floor(new Date(`${$('expiry').value}T23:59:59Z`).getTime() / 1000);
-  log(`granting: ${spend.length} spend caps, ${calls.length} allowed calls, expires ${$('expiry').value}`);
+  log(`granting: ${spend.length} spend caps (incl. CELO for gas), ${calls.length} allowed calls, expires ${$('expiry').value}`);
   const res = await client.grantSession({ wallet, signer: wallet.signer, sessionSigner, permissions, expiry, chainId: 42220 });
   session = serializeSession(res);
   $('sessionOut').value = json(session);

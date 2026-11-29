@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-11-29T19:16:28.867Z",
+  "baseUsd": 15,
+  "spend": [
+    {
+      "symbol": "USDT",
+      "token": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+      "limit": "15000000"
+    },
+    {
+      "symbol": "cNGN",
+      "token": "0xF6829D7393dAe24509eb1E52eE8e572e2E271a4f",
+      "limit": "25957221444"
+    },
+    {
+      "symbol": "IDRX",
+      "token": "0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22",
+      "limit": "33305082"
+    },
+    {
+      "symbol": "wARS",
+      "token": "0x0DC4F92879B7670e5f4e4e6e3c801D229129D90D",
+      "limit": "31067916307012395124814"
+    },
+    {
+      "symbol": "wBRL",
+      "token": "0xD76f5Faf6888e24D9F04Bf92a0c8B921FE4390e0",
+      "limit": "101506538116770245191"
+    }
+  ]
+}
