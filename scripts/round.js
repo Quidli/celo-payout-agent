@@ -1,5 +1,5 @@
 // A payout round, step by step. State lives in rounds/<id>/round.json.
-//   node --env-file=.env scripts/round.js propose <id> --repo o/r --budget 10 [--since 90d] [--alias alt=main] [--exclude a,b]
+//   node --env-file=.env scripts/round.js propose <id> --repo o/r --budget 10 [--since 90d] [--alias alt=main] [--exclude a,b] [--preview: print only, save nothing]
 //   node --env-file=.env scripts/round.js ask <id> [--hours 24] [--post]   # prints the comments; --post posts them
 //   node --env-file=.env scripts/round.js collect <id>                       # reads replies, writes rounds/<id>/plan.json
 // Then: node --env-file=.env scripts/pay.js rounds/<id>/plan.json [--send]
@@ -19,7 +19,7 @@ const { values } = parseArgs({
     repo: { type: 'string' }, budget: { type: 'string' }, since: { type: 'string', default: '90d' },
     alias: { type: 'string', default: '' }, exclude: { type: 'string', default: '' },
     'max-budget': { type: 'string', default: '10' }, 'max-per-recipient': { type: 'string', default: '25' }, min: { type: 'string', default: '1' },
-    hours: { type: 'string', default: '24' }, post: { type: 'boolean', default: false },
+    hours: { type: 'string', default: '24' }, post: { type: 'boolean', default: false }, preview: { type: 'boolean', default: false },
   },
 });
 const dir = `rounds/${id}`;
@@ -30,7 +30,7 @@ const token = process.env.GITHUB_TOKEN;
 const usd = (cents) => (cents / 100).toFixed(2);
 
 if (step === 'propose') {
-  if (existsSync(file)) throw new Error(`${file} exists; pick a new round id`);
+  if (!values.preview && existsSync(file)) throw new Error(`${file} exists; pick a new round id`);
   if (!values.repo || !values.budget) throw new Error('propose needs --repo and --budget');
   const cents = (x) => Math.round(Number(x) * 100);
   const limits = {
@@ -40,16 +40,20 @@ if (step === 'propose') {
   };
   const since = new Date(Date.now() - Number(values.since.replace(/d$/, '')) * 86_400_000);
   const prs = (await mergedPRs(values.repo, since, { token })).filter((p) => !limits.exclude.map((e) => e.toLowerCase()).includes(p.author.toLowerCase()));
+  console.log(`${prs.length} merged PRs in ${values.repo} since ${since.toISOString().slice(0, 10)}`);
+  for (const p of prs) console.log(`  #${p.number} @${p.author} +${p.additions}/-${p.deletions} ${p.title.slice(0, 50)}`);
   const split = proposeSplit(prs, limits.budgetCents, { aliases: limits.aliases });
   const violations = checkRails(split, prs, limits);
   if (violations.length) throw new Error(`rails refused the split:\n  ${violations.join('\n  ')}`);
+  console.log(`\nrails ok: total $${usd(split.reduce((s, r) => s + r.cents, 0))} ≤ $${values.budget}, each share ≤ $${values['max-per-recipient']}, everyone has a merged PR\n`);
   const wallets = await lookupGithub(split.map((r) => r.author), { apiKey: process.env.CONNECT_API_KEY });
+  console.log('wallets from Quidli Connect (GitHub → Celo):');
   const payouts = split.map((r) => {
     // Ask on the person's own latest PR, so their reply is on a thread they started.
     const own = prs.filter((p) => r.prs.includes(p.number) && p.author.toLowerCase() === r.author.toLowerCase());
     return { handle: r.author, wallet: wallets.get(r.author.toLowerCase()) ?? null, cents: r.cents, prs: r.prs, askPr: own.at(-1)?.number ?? r.prs.at(-1) };
   });
-  save({ id, repo: values.repo, since: since.toISOString(), budgetCents: limits.budgetCents, createdAt: new Date().toISOString(), payouts });
+  if (!values.preview) save({ id, repo: values.repo, since: since.toISOString(), budgetCents: limits.budgetCents, createdAt: new Date().toISOString(), payouts });
   for (const p of payouts) console.log(`@${p.handle} $${usd(p.cents)} → ${p.wallet ?? 'NO WALLET (not payable)'} · ask on #${p.askPr}`);
 } else if (step === 'ask') {
   const r = load();
