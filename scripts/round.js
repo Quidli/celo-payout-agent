@@ -72,13 +72,18 @@ if (step === 'propose') {
   const r = load();
   const payouts = [];
   for (const p of r.payouts.filter((x) => x.wallet)) {
-    if (!p.askedAt) throw new Error(`@${p.handle} was never asked`);
-    const comments = (await prComments(r.repo, p.askPr, { token })).filter((c) => !c.body.includes(MARKER));
+    const all = await prComments(r.repo, p.askPr, { token });
+    // An ask posted by hand counts too: the marker identifies it.
+    p.askedAt ??= all.find((c) => c.body.includes(MARKER))?.createdAt;
+    if (!p.askedAt) throw new Error(`@${p.handle} was never asked on #${p.askPr}`);
+    const comments = all.filter((c) => !c.body.includes(MARKER));
     const currency = chosenCurrency(comments, p.handle, p.askedAt);
     const due = new Date(p.askedAt).getTime() + (r.askHours ?? 24) * 3600e3;
     console.log(`@${p.handle}: ${currency ?? (Date.now() < due ? `no reply yet (USD₮ after ${new Date(due).toISOString()})` : 'no reply → USDT')}`);
     payouts.push({ handle: p.handle, wallet: p.wallet, cents: p.cents, currency: currency ?? 'USDT', pr: p.askPr });
   }
+  r.askHours ??= 24;
+  save(r);
   writeFileSync(`${dir}/plan.json`, JSON.stringify({ round: r.id, repo: r.repo, payouts }, null, 2) + '\n');
   console.log(`wrote ${dir}/plan.json`);
 } else {
