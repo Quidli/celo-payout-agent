@@ -3,3 +3,4 @@ node_modules/
 *.log
 session.json
 signoff.json
+submission-draft.md
