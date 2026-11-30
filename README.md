@@ -1,54 +1,63 @@
 # celo-payout-agent
 
-An agent that pays open-source contributors on Celo, in the currency each of them chooses.
+An agent that pays open-source contributors on Celo, in the currency each of them picks.
 
-It reads a repo's recently merged PRs and splits a USD budget between their authors. It asks each author on their PR which currency they want: USD₮, cNGN, wARS, wBRL, wMXN, wCOP or IDRX. Then it converts on [Textile FX](https://textilecredit.com) and pays everyone in one transaction.
+It reads a repo's recently merged PRs, splits a USD budget between their authors, and asks each author on their PR which currency they want: USD₮, cNGN, IDRX, wARS or wBRL. Then it converts on [Textile FX](https://textilecredit.com) and pays everyone in one transaction.
 
-- Payments go from an [Altana](https://altana.network) smart agentic wallet, under a session key the owner grants: a spend cap, a contract allowlist and an expiry, all enforced onchain and revocable in one transaction.
-- The agent finds each author's wallet from their GitHub username with [Quidli Connect](https://connect.quid.li).
+- **Owner-set limits, enforced onchain.** Payments go from an [Altana](https://altana.network) wallet the owner controls with a passkey. The agent holds only a session key with a daily cap per token, a contract allowlist and an expiry. The owner revokes it in one transaction from the [owner page](https://quidli.github.io/celo-payout-agent/).
+- **No wallet setup for recipients.** The agent finds each author's wallet from their GitHub username with [Quidli Connect](https://connect.quid.li).
+- **Local currency, real FX.** Swaps are firm Textile FX quotes, taken by the agent's wallet and checked before they run.
 
-Built for Celo's *Agents Open for Business* hackathon (Stablecoin Corridors and Altana tracks). The code in this repo was written during the hackathon. The rails design follows our earlier [contributor-payout](https://github.com/justinquidli/contributor-payout) agent (Base, Runtime NYC).
+Built for Celo's *Agents Open for Business* hackathon (Stablecoin Corridors and Altana tracks). All code here was written during the hackathon. The split and rails design follows our earlier [contributor-payout](https://github.com/justinquidli/contributor-payout) agent on Base.
 
-## Flow
+## Onchain
+
+| | |
+|---|---|
+| Agent wallet (Altana) | [`0xe4F14E4D88835Fc82d70DAc683bF42E2aa3dF91C`](https://celoscan.io/address/0xe4F14E4D88835Fc82d70DAc683bF42E2aa3dF91C) |
+| ERC-8004 identity | agent [#10182](https://celoscan.io/token/0x8004A169FB4a3325136EB29fA0ceB6D2e539a432?a=10182) |
+| ERC-8021 tag | `celo_6f7b4949e4e3` on every agent transaction (as `altana,celo_6f7b4949e4e3`) and on each Textile swap call |
+| First live swap | [$1 USD₮ → 1,441.37 cNGN](https://celoscan.io/tx/0x735b997d09fe8e2eb268bbb71d4815e195c769fb9579e7f373384d7dbe1d2f71) |
+
+## How a round works
 
 ```
-merged PRs ─► split proposed ─► rails check ─► Connect: github → 0x…
-          ─► ask on each PR: "which currency?" (no reply → USD₮)
-          ─► Textile FX firm quotes (taker = Altana wallet)
-          ─► one Altana batch: approve + swaps + transfers, ERC-8021 tagged
-          ─► comment the tx on each PR
+merged PRs ─► split ─► rails check ─► Connect: GitHub → wallet
+          ─► ask on each PR: "which currency?" (no reply in 24h → USD₮)
+          ─► owner signs off the round (passkey)
+          ─► Textile FX firm quotes, checked
+          ─► one tagged Altana batch: approve + swaps + transfers
 ```
 
-## Status
+**Rails** (`src/split.js`): the split is refused if anyone without a merged PR is paid, an excluded person is paid, the total passes the budget, one share passes the per-person cap, or a share is under the minimum. Alternate accounts can be merged into one person (`--alias`).
 
-- [x] Celo token table, Textile FX client, live quotes (`npm run quote -- 5`)
-- [x] Connect GitHub lookup
-- [x] Currency choice by PR reply
-- [x] PR fetch, split and rails (`scripts/dry-run.js`)
-- [x] Altana passkey wallet + session key (caps, allowlist, expiry), owner page at https://quidli.github.io/celo-payout-agent/
-- [x] Batch execution: firm Textile quotes checked, one tagged Altana batch (`scripts/pay.js`, dry run by default)
-- [x] Round flow: propose → ask on PRs → collect replies (`scripts/round.js`)
-- [x] ERC-8021 tag on every agent tx (Altana `appCode`) and on each Textile swap
-- [ ] First live swap
-- [ ] ERC-8004 agent registration (owner page button) (+ Self Agent ID)
+**Quote checks** (`src/pay.js`): a quote is refused if it names another taker, swaps through any contract but Textile's reactor, charges over 0.1%, gives more than 2% under Textile's indicative price, or has expired. The person is then paid in USD₮ (or the run stops, with `--strict`).
+
+**Limits**: before signing, the agent checks each token's outflow against the session's daily caps and the wallet's balance. The wallet enforces the same caps and allowlist onchain regardless.
+
+**Gas**: Altana's relay submits the wallet's transactions and charges the wallet for gas in CELO, out of the session's CELO cap.
+
+**Owner sign-off**: Textile wants a signature from the taker wallet before a firm quote. The wallet accepts the agent key's signatures only from verifier contracts the owner approved, so the owner signs Textile's proof with the passkey instead. It lets the agent get quotes for 12 hours, and moves no money.
 
 ## Running a round
 
 ```bash
 node --env-file=.env scripts/round.js propose cngn-1 --repo wrappedcbdc/stablecoin-cngn --budget 10 --alias ayoseunconvexity=Ayoseun
-node --env-file=.env scripts/round.js ask cngn-1 --post      # comments on each recipient's PR
-node --env-file=.env scripts/round.js collect cngn-1         # after the reply window
-node --env-file=.env scripts/pay.js rounds/cngn-1/plan.json  # dry run; --send to pay
+node --env-file=.env scripts/round.js ask cngn-1 --post        # comments on each recipient's PR
+node --env-file=.env scripts/round.js collect cngn-1           # after the reply window → rounds/cngn-1/plan.json
+node --env-file=.env scripts/pay.js rounds/cngn-1/plan.json    # dry run
+node --env-file=.env scripts/pay.js rounds/cngn-1/plan.json --send
+node --env-file=.env scripts/check-session.js                  # is the agent key live? (fails after a revoke)
 ```
 
-Textile only takes firm-quote requests from the wallet's owner key (the wallet accepts the agent key's signatures only from approved verifiers), so the owner signs off each round on the owner page. That sign-off lets the agent get quotes for 12 hours. It moves no money and doesn't raise the key's limits.
+The owner page (`docs/`, served by GitHub Pages) creates the passkey wallet, grants and revokes the agent key, registers the ERC-8004 identity, and signs off rounds. `npm run session-key` creates the agent key in the macOS Keychain and prints only its public half. `npm run caps` refreshes the daily caps per token from Textile's rates.
 
 ## Setup
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # CONNECT_API_KEY, GITHUB_TOKEN, ATTRIBUTION_CODE
 npm install
 npm test
 ```
 
-Node ≥ 20.6.
+Node ≥ 20.6. `session.json` (from the owner page) and `signoff.json` (per round) stay local.
