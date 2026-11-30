@@ -23,3 +23,10 @@ test('chosenCurrency takes the author\'s first valid reply after the ask', () =>
   assert.equal(chosenCurrency(comments, 'alice', askedAt), 'wBRL');
   assert.equal(chosenCurrency(comments, 'carol', askedAt), null);
 });
+
+import { paidComment, PAID_MARKER } from '../src/currency.js';
+test('paid comment names amount, wallet and tx, and notes a USD₮ fallback', () => {
+  const body = paidComment({ handle: 'a', usd: '6.73', amount: '9,700 cNGN', wallet: '0xabc', txHash: '0x123' });
+  assert.ok(body.startsWith(PAID_MARKER) && body.includes('9,700 cNGN') && body.includes('celoscan.io/tx/0x123') && !body.includes('no '));
+  assert.match(paidComment({ handle: 'a', usd: '1', amount: '1 USD₮', wallet: '0x', txHash: '0x', fallbackFrom: 'wBRL' }), /no wBRL quote/);
+});

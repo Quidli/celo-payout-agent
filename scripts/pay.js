@@ -4,7 +4,10 @@
 //
 // plan.json: { "payouts": [{ "handle", "wallet", "currency": "USDT|cNGN|…", "cents", "pr"? }] }
 // Needs session.json (owner page step 2) and, for any swap, signoff.json (step 3).
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { comment } from '../src/github.js';
+import { paidComment } from '../src/currency.js';
 import { createPublicClient, http, erc20Abi, formatUnits } from 'viem';
 import { celo } from 'viem/chains';
 import { toDataSuffix } from '@celo/attribution-tags';
@@ -18,6 +21,8 @@ const [planPath, ...flags] = process.argv.slice(2);
 if (!planPath) throw new Error('usage: pay.js plan.json [--send]');
 const SEND = flags.includes('--send');
 const STRICT = flags.includes('--strict'); // refuse instead of falling back to USD₮
+const COMMENT = flags.includes('--comment'); // after sending, post "paid" with the tx on each PR
+const readable = (k, v) => `${Number(formatUnits(v, TOKENS[k].decimals)).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${TOKENS[k].symbol}`;
 const CODE = process.env.ATTRIBUTION_CODE;
 if (!CODE) throw new Error('ATTRIBUTION_CODE missing from .env');
 const NATIVE = '0x0000000000000000000000000000000000000000';
@@ -79,7 +84,16 @@ for (const p of payouts.filter((x) => x.quote)) {
   const s = await submit(p.quote.rfqId, res.transactionHash, p.quote.claimToken).catch((e) => ({ error: e.message }));
   console.log(`  textile ${p.quote.rfqId}: ${s.status ?? s.error}`);
 }
-mkdirSync('rounds', { recursive: true });
-const receipt = `rounds/${new Date().toISOString().slice(0, 19).replace(/:/g, '')}.json`;
+const receipt = `${dirname(planPath)}/receipt-${new Date().toISOString().slice(0, 19).replace(/:/g, '')}.json`;
 writeFileSync(receipt, json({ txHash: res.transactionHash, wallet, payouts: payouts.map(({ quote, ...p }) => ({ ...p, rfqId: quote?.rfqId, buyAmount: quote?.quote.buyAmount })) }) + '\n');
 console.log(`receipt: ${receipt}`);
+
+// 4. Tell each recipient on their PR, with the tx.
+if (COMMENT && plan.repo) {
+  for (const p of payouts.filter((x) => x.pr)) {
+    const amount = p.currency === 'USDT' ? usdtUnits(p.cents) : BigInt(p.quote.quote.buyAmount);
+    const body = paidComment({ handle: p.handle, usd: (p.cents / 100).toFixed(2), amount: readable(p.currency, amount), wallet: p.wallet, txHash: res.transactionHash, fallbackFrom: p.fallbackFrom });
+    const c = await comment(plan.repo, p.pr, body, { token: process.env.GITHUB_TOKEN }).catch((e) => ({ error: e.message }));
+    console.log(`  @${p.handle}: ${c.html_url ?? c.error}`);
+  }
+}

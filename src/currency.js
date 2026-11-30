@@ -13,6 +13,16 @@ Want it in a local currency? Reply with one of: ${options}.
 No reply within ${hours}h → paid in \`USDT\`.`;
 }
 
+export const PAID_MARKER = '<!-- celo-payout-agent:paid -->';
+
+/** Posted on the PR once the batch confirms. `amount` is already formatted ("9,700 cNGN"). */
+export function paidComment({ handle, usd, amount, wallet, txHash, fallbackFrom }) {
+  const note = fallbackFrom ? `\n\nTextile FX had no ${fallbackFrom} quote at payout time, so this went out in USD₮.` : '';
+  return `${PAID_MARKER}
+@${handle}, paid: **${amount}** ($${usd}) to \`${wallet}\`.
+Transaction: https://celoscan.io/tx/${txHash}${note}`;
+}
+
 /**
  * First reply by the PR author, after the ask, that names a supported
  * currency. Comments: [{ author, body, createdAt }], oldest first.

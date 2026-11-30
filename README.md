@@ -46,7 +46,7 @@ node --env-file=.env scripts/round.js propose cngn-1 --repo wrappedcbdc/stableco
 node --env-file=.env scripts/round.js ask cngn-1 --post        # comments on each recipient's PR
 node --env-file=.env scripts/round.js collect cngn-1           # after the reply window → rounds/cngn-1/plan.json
 node --env-file=.env scripts/pay.js rounds/cngn-1/plan.json    # dry run
-node --env-file=.env scripts/pay.js rounds/cngn-1/plan.json --send
+node --env-file=.env scripts/pay.js rounds/cngn-1/plan.json --send --comment   # pays, then posts the tx on each PR
 node --env-file=.env scripts/check-session.js                  # is the agent key live? (fails after a revoke)
 ```
 
