@@ -18,6 +18,8 @@ Built for Celo's *Agents Open for Business* hackathon (Stablecoin Corridors and 
 | ERC-8004 identity | agent [#10182](https://celoscan.io/token/0x8004A169FB4a3325136EB29fA0ceB6D2e539a432?a=10182) |
 | ERC-8021 tag | `celo_6f7b4949e4e3` on every agent transaction (as `altana,celo_6f7b4949e4e3`) and on each Textile swap call |
 | First live swap | [$1 USD₮ → 1,441.37 cNGN](https://celoscan.io/tx/0x735b997d09fe8e2eb268bbb71d4815e195c769fb9579e7f373384d7dbe1d2f71) |
+| First round | [$10 to two cNGN contributors](https://celoscan.io/tx/0xdbeaaa9c7ce456236c3775dcc80d2046938936d4aa36ffeb0fd52a510ed6515f) (receipts on [#77](https://github.com/wrappedcbdc/stablecoin-cngn/pull/77), [#75](https://github.com/wrappedcbdc/stablecoin-cngn/pull/75)) |
+| Revoke | [agent key revoked](https://celoscan.io/tx/0xa37068dc7c11bbae6c335e0a387dc41c1894b538ceb58382485da3dcecf8f425) |
 
 ## How a round works
 
@@ -38,6 +40,8 @@ merged PRs ─► split ─► rails check ─► Connect: GitHub → wallet
 **Gas**: Altana's relay submits the wallet's transactions and charges the wallet for gas in CELO, out of the session's CELO cap.
 
 **Owner sign-off**: Textile wants a signature from the taker wallet before a firm quote. The wallet accepts the agent key's signatures only from verifier contracts the owner approved, so the owner signs Textile's proof with the passkey instead. It lets the agent get quotes for 12 hours, and moves no money.
+
+**Updated after the first round:** the default currency now comes from each recipient's GitHub location ("Lagos, Nigeria" → cNGN), stated in the ask, and the recipient can reply to change it. In the first round the default was USD₮; neither recipient replied, so no swap ran, though both list Nigeria. Unknown or ambiguous locations still default to USD₮.
 
 ## Running a round
 
