@@ -5,7 +5,8 @@
 // Then: node --env-file=.env scripts/pay.js rounds/<id>/plan.json [--send]
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { mergedPRs, prComments, comment } from '../src/github.js';
+import { mergedPRs, prComments, comment, userLocation } from '../src/github.js';
+import { currencyFromLocation } from '../src/locale.js';
 import { proposeSplit, checkRails, parseAliases } from '../src/split.js';
 import { lookupGithub } from '../src/connect.js';
 import { askComment, chosenCurrency, MARKER } from '../src/currency.js';
@@ -48,13 +49,18 @@ if (step === 'propose') {
   console.log(`\nrails ok: total $${usd(split.reduce((s, r) => s + r.cents, 0))} ≤ $${values.budget}, each share ≤ $${values['max-per-recipient']}, everyone has a merged PR\n`);
   const wallets = await lookupGithub(split.map((r) => r.author), { apiKey: process.env.CONNECT_API_KEY });
   console.log('wallets from Quidli Connect (GitHub → Celo):');
+  // Default currency from each person's GitHub location, limited to what the session can pay.
+  const session = existsSync('session.json') ? JSON.parse(readFileSync('session.json', 'utf8')) : null;
+  const capped = session ? Object.keys(TOKENS).filter((k) => session.permissions.spend.some((s) => s.token?.toLowerCase() === TOKENS[k].address.toLowerCase())) : Object.keys(TOKENS);
+  const locations = new Map(await Promise.all(split.map(async (r) => [r.author, await userLocation(r.author, { token }).catch(() => null)])));
   const payouts = split.map((r) => {
     // Ask on the person's own latest PR, so their reply is on a thread they started.
     const own = prs.filter((p) => r.prs.includes(p.number) && p.author.toLowerCase() === r.author.toLowerCase());
-    return { handle: r.author, wallet: wallets.get(r.author.toLowerCase()) ?? null, cents: r.cents, prs: r.prs, askPr: own.at(-1)?.number ?? r.prs.at(-1) };
+    const location = locations.get(r.author);
+    return { handle: r.author, wallet: wallets.get(r.author.toLowerCase()) ?? null, cents: r.cents, prs: r.prs, askPr: own.at(-1)?.number ?? r.prs.at(-1), location, defaultCurrency: currencyFromLocation(location, capped) ?? 'USDT' };
   });
   if (!values.preview) save({ id, repo: values.repo, since: since.toISOString(), budgetCents: limits.budgetCents, createdAt: new Date().toISOString(), payouts });
-  for (const p of payouts) console.log(`@${p.handle} $${usd(p.cents)} → ${p.wallet ?? 'NO WALLET (not payable)'} · ask on #${p.askPr}`);
+  for (const p of payouts) console.log(`@${p.handle} $${usd(p.cents)} → ${p.wallet ?? 'NO WALLET (not payable)'} · default ${p.defaultCurrency}${p.location ? ` (${p.location})` : ''} · ask on #${p.askPr}`);
 } else if (step === 'ask') {
   const r = load();
   // Offer only currencies the session can pay (it has a cap for) today.
@@ -62,7 +68,7 @@ if (step === 'propose') {
   const capped = new Set(session.permissions.spend.filter((s) => s.token).map((s) => s.token.toLowerCase()));
   const currencies = Object.keys(TOKENS).filter((k) => capped.has(TOKENS[k].address.toLowerCase()));
   for (const p of r.payouts.filter((x) => x.wallet)) {
-    const body = askComment({ handle: p.handle, usd: usd(p.cents), hours: Number(values.hours), currencies });
+    const body = askComment({ handle: p.handle, usd: usd(p.cents), hours: Number(values.hours), currencies, defaultCurrency: p.defaultCurrency ?? 'USDT', location: p.location });
     if (!values.post) { console.log(`--- ${r.repo}#${p.askPr}\n${body}\n`); continue; }
     if (p.askedAt) { console.log(`@${p.handle}: already asked ${p.askedAt}`); continue; }
     const c = await comment(r.repo, p.askPr, body, { token });
@@ -83,8 +89,8 @@ if (step === 'propose') {
     const comments = all.filter((c) => !c.body.includes(MARKER));
     const currency = chosenCurrency(comments, p.handle, p.askedAt);
     const due = new Date(p.askedAt).getTime() + (r.askHours ?? 24) * 3600e3;
-    console.log(`@${p.handle}: ${currency ?? (Date.now() < due ? `no reply yet (USD₮ after ${new Date(due).toISOString()})` : 'no reply → USDT')}`);
-    payouts.push({ handle: p.handle, wallet: p.wallet, cents: p.cents, currency: currency ?? 'USDT', pr: p.askPr });
+    console.log(`@${p.handle}: ${currency ?? (Date.now() < due ? `no reply yet (${p.defaultCurrency ?? 'USDT'} after ${new Date(due).toISOString()})` : `no reply → ${p.defaultCurrency ?? 'USDT'}`)}`);
+    payouts.push({ handle: p.handle, wallet: p.wallet, cents: p.cents, currency: currency ?? p.defaultCurrency ?? 'USDT', pr: p.askPr });
   }
   r.askHours ??= 24;
   save(r);

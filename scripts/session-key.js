@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
 const SERVICE = 'celo-payout-agent';
-const ACCOUNT = 'session-key';
+const ACCOUNT = process.env.SESSION_KEY_ACCOUNT ?? 'session-key'; // rotate after a revoke: the old key stays registered
 
 export function loadSessionKey() {
   try {

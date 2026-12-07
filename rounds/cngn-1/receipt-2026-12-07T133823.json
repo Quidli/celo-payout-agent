@@ -1,0 +1,20 @@
+{
+  "txHash": "0xdbeaaa9c7ce456236c3775dcc80d2046938936d4aa36ffeb0fd52a510ed6515f",
+  "wallet": "0xe4f14e4d88835fc82d70dac683bf42e2aa3df91c",
+  "payouts": [
+    {
+      "handle": "Ayoseun",
+      "wallet": "0xE8b15570dBbe017D080FA4dB0380E8E34a5eF9C9",
+      "cents": 673,
+      "currency": "USDT",
+      "pr": 77
+    },
+    {
+      "handle": "jerozeek",
+      "wallet": "0x4d26d79ff121F85dbC5a8Db48482F770Fd48Ca56",
+      "cents": 327,
+      "currency": "USDT",
+      "pr": 75
+    }
+  ]
+}

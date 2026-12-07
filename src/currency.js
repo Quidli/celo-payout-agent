@@ -4,15 +4,19 @@ import { TOKENS, tokenKeyFrom } from './tokens.js';
 export const MARKER = '<!-- celo-payout-agent:currency-ask -->';
 
 /** `currencies`: the TOKENS keys the agent can pay today (default: all). */
-export function askComment({ handle, usd, hours, currencies = Object.keys(TOKENS) }) {
+export function askComment({ handle, usd, hours, currencies = Object.keys(TOKENS), defaultCurrency = 'USDT', location }) {
   const options = currencies.map((k) => `\`${k}\` (${TOKENS[k].country})`).join(', ');
+  const local = defaultCurrency !== 'USDT';
   return `${MARKER}
 Hi @${handle}, thanks for your recent work here. A payout agent run by [Quidli](https://quid.li) is sending you **$${usd}** on Celo for your merged PRs. We're building an agent that pays open-source contributors on Celo in their local currency, and cNGN's contributors are its first round. It's a small thank-you, with no strings attached.
 
 It goes to the wallet [Quidli Connect](https://connect.quid.li) holds for your GitHub account, so there's nothing you need to do to receive it.
 
-Want it in a local currency? Reply with one of: ${options}.
-No reply within ${hours}h → paid in \`USDT\`.`;
+${local
+    ? `You'll get it in \`${defaultCurrency}\`, based on the location on your GitHub profile (${location}). Prefer something else? Reply with one of: ${options}.
+No reply within ${hours}h → paid in \`${defaultCurrency}\`.`
+    : `Want it in a local currency? Reply with one of: ${options}.
+No reply within ${hours}h → paid in \`USDT\`.`}`;
 }
 
 export const PAID_MARKER = '<!-- celo-payout-agent:paid -->';

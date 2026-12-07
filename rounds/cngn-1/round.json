@@ -17,7 +17,9 @@
         76,
         77
       ],
-      "askPr": 77
+      "askPr": 77,
+      "askedAt": "2026-12-05T16:29:29Z",
+      "askUrl": "https://github.com/wrappedcbdc/stablecoin-cngn/pull/77#issuecomment-7441349997"
     },
     {
       "handle": "jerozeek",
@@ -34,7 +36,9 @@
         74,
         75
       ],
-      "askPr": 75
+      "askPr": 75,
+      "askedAt": "2026-12-05T16:29:31Z",
+      "askUrl": "https://github.com/wrappedcbdc/stablecoin-cngn/pull/75#issuecomment-7441350397"
     }
   ],
   "askHours": 24

@@ -57,3 +57,8 @@ export async function prComments(repo, number, { token } = {}) {
 export function comment(repo, number, body, { token }) {
   return gh(`/repos/${repo}/issues/${number}/comments`, { token, method: 'POST', body: { body } });
 }
+
+/** A user's public profile location ("Lagos, Nigeria"), or null. */
+export async function userLocation(login, { token } = {}) {
+  return (await gh(`/users/${encodeURIComponent(login)}`, { token })).location ?? null;
+}

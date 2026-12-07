@@ -1,0 +1,20 @@
+{
+  "round": "cngn-1",
+  "repo": "wrappedcbdc/stablecoin-cngn",
+  "payouts": [
+    {
+      "handle": "Ayoseun",
+      "wallet": "0xE8b15570dBbe017D080FA4dB0380E8E34a5eF9C9",
+      "cents": 673,
+      "currency": "USDT",
+      "pr": 77
+    },
+    {
+      "handle": "jerozeek",
+      "wallet": "0x4d26d79ff121F85dbC5a8Db48482F770Fd48Ca56",
+      "cents": 327,
+      "currency": "USDT",
+      "pr": 75
+    }
+  ]
+}
